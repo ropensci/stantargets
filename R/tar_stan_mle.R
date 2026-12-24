@@ -380,6 +380,6 @@ tar_stan_mle_run <- function(
   fit$draws(variables = variables)
   try(fit$init(), silent = TRUE)
   try(fit$profiles(), silent = TRUE)
-  remove_temp_files(fit)
+  remove_temp_files(fit, output_dir)
   fit
 }

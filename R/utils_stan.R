@@ -22,8 +22,12 @@ command_lines <- function(sym_file) {
   )
 }
 
-remove_temp_files <- function(fit) {
+remove_temp_files <- function(fit, output_dir = NULL) {
   try(unlink(fit$data_file(), recursive = TRUE), silent = TRUE)
+  # Files in a user-supplied output directory are not temporary.
+  if (!is.null(output_dir)) {
+    return(invisible())
+  }
   try(unlink(fit$output_files(), recursive = TRUE), silent = TRUE)
   try(unlink(fit$profile_files(), recursive = TRUE), silent = TRUE)
 }
