@@ -1,6 +1,6 @@
 # stantargets development version
 
-
+* Avoid invalid Stan seeds if `seed` is large or `tar_option_get("seed")` is `NA` (#77, @simonjukl).
 
 # stantargets 0.1.3
 
