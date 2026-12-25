@@ -1,6 +1,7 @@
 # stantargets development version
 
-
+* Use the `resources`, `storage`, and `retrieval` arguments of `tar_stan_summary()` (#75, @simonjukl).
+* Use `format_df` and `repository` in the combined targets of `tar_stan_*_rep_*()` functions (#75, @simonjukl).
 
 # stantargets 0.1.3
 
