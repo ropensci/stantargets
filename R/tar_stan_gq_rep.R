@@ -114,7 +114,7 @@ tar_stan_gq_rep <- function(
     include_paths = include_paths,
     cpp_options = cpp_options,
     stanc_options = stanc_options,
-    force_recompile = force_recompile,
+    force_recompile = FALSE, # The file target already recompiles the model.
     seed = seed,
     output_dir = output_dir,
     sig_figs = sig_figs,
