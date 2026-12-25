@@ -73,3 +73,17 @@ targets::tar_test("tar_stan_summary() with custom summaries", {
   beta <- data$.join_data$beta
   expect_equal(out$.join_data, beta)
 })
+
+targets::tar_test("tar_stan_summary_join_data() only looks in the data", {
+  summaries <- tibble::tibble(
+    variable = c("beta", "y[2]", "y[3]", "pi", "pi[1]", "T", "text", "lp__")
+  )
+  data <- list(.join_data = list(beta = 2, y = c(3, 4)))
+  out <- tar_stan_summary_join_data(summaries, data)
+  expect_equal(out$.join_data, c(2, 4, rep(NA_real_, 6)))
+  data$.join_data$pi <- c(0.25, 0.75)
+  out <- tar_stan_summary_join_data(summaries, data)
+  expect_equal(out$.join_data[out$variable == "pi[1]"], 0.25)
+  out <- tar_stan_summary_join_data(summaries, list())
+  expect_true(all(is.na(out$.join_data)))
+})

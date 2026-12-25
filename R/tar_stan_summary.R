@@ -144,6 +144,11 @@ tar_stan_summary_join_data <- function(summaries, data) {
 }
 
 tar_stan_summary_join_data_scalar <- function(text, data) {
+  # Only look up variables in the data, not R objects such as pi.
+  name <- sub("\\[.*", "", text)
+  if (!(name %in% names(data))) {
+    return(NA_real_)
+  }
   out <- try(eval(parse(text = text), envir = data), silent = TRUE)
   if (!is.vector(out) || length(out) != 1L) {
     out <- NA_real_

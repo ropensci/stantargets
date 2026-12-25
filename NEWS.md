@@ -1,6 +1,6 @@
 # stantargets development version
 
-
+* Avoid joining R objects such as `pi` as true parameter values if they are missing from `.join_data` (#79, @simonjukl).
 
 # stantargets 0.1.3
 
