@@ -90,14 +90,26 @@ combine all the model results
 into a single data frame downstream. Convenient, but
 duplicates data.}
 
-\item{compile}{(logical) Do compilation? The default is \code{TRUE}. If \code{FALSE}
-compilation can be done later via the \code{\link[cmdstanr:model-method-compile]{$compile()}}
-method.}
+\item{compile}{Character of length 1. If \code{"original"}, then
+\code{cmdstan} will compile the source file right before running
+it (or skip compilation if the binary is up to date). This
+assumes the worker has access to the file. If the worker
+is running on a remote computer that does not have access
+to the model file, set to \code{"copy"} instead. \code{compile = "copy"}
+means the pipeline will read the lines of the original Stan model file
+and send them to the worker. The worker writes the lines
+to a local copy and compiles the model from there, so it
+no longer needs access to the original Stan model file on your
+local machine. However, as a result, the Stan model re-compiles
+every time the main target reruns.}
 
 \item{quiet}{(logical) Should the verbose output from CmdStan during
 compilation be suppressed? The default is \code{TRUE}, but if you encounter an
 error we recommend trying again with \code{quiet=FALSE} to see more of the
-output.}
+output. In an interactive session a message says whether the executable
+was reused or rebuilt, and why. With \code{quiet = FALSE} it is printed in
+every session, so a batch job's log shows whether the model was
+recompiled.}
 
 \item{stdout}{Character of length 1, file path to write the stdout stream
 of the model when it runs. Set to \code{NULL} to print to the console.
@@ -110,43 +122,67 @@ Set to \code{R.utils::nullfile()} to suppress stderr.
 Does not apply to messages, warnings, or errors.}
 
 \item{dir}{(string) The path to the directory in which to store the CmdStan
-executable (or \code{.hpp} file if using \verb{$save_hpp_file()}). The default is the
-same location as the Stan program.}
+executable. The default is the same location as the Stan program.}
 
 \item{pedantic}{(logical) Should pedantic mode be turned on? The default is
 \code{FALSE}. Pedantic mode attempts to warn you about potential issues in your
 Stan program beyond syntax errors. For details see the \href{https://mc-stan.org/docs/stan-users-guide/pedantic-mode.html}{\emph{Pedantic mode} section} in
-the Stan Reference Manual. \strong{Note:} to do a pedantic check for a model
-without compiling it or for a model that is already compiled the
-\code{\link[cmdstanr:model-method-check_syntax]{$check_syntax()}} method can be used instead.}
+the Stan User's Guide. The check runs whether or not the executable is
+rebuilt. To check a program without building it use
+\code{\link[cmdstanr:model-method-check_syntax]{check_syntax_stan_file()}}.}
 
 \item{include_paths}{(character vector) Paths to directories where Stan
 should look for files specified in \verb{#include} directives in the Stan
-program.}
+program. Relative paths are resolved against the working directory when
+the model object is created and stored as absolute paths, so subsequent
+changes to the working directory do not affect them. When the program
+contains \verb{#include} directives and no paths are given, the program's own
+directory is used.}
 
-\item{cpp_options}{(list) Any makefile options to be used when compiling the
-model (\code{STAN_THREADS}, \code{STAN_MPI}, \code{STAN_OPENCL}, etc.). Anything you would
-otherwise write in the \code{make/local} file. For an example of using threading
-see the Stan case study
-\href{https://mc-stan.org/users/documentation/case-studies/reduce_sum_tutorial.html}{Reduce Sum: A Minimal Example}.}
+\item{cpp_options}{(list) Options for building the model's executable,
+written as \code{list(NAME = value)}, for example \code{list(stan_threads = TRUE)}
+to build with threading or \code{list(stan_no_range_checks = TRUE)} to skip
+the range checks on indexing. The names are CmdStan's makefile variables
+(\code{stan_threads}, \code{stan_opencl}, \code{stan_no_range_checks},
+\code{stan_cpp_optims}, \code{stan_mpi}, \code{CXXFLAGS}, etc.), in any casing. \code{TRUE}
+turns an option on and \code{FALSE} or \code{NULL} turns it off, even when
+\code{make/local} turns it on. The options apply to this model only, and each
+one replaces the same variable's setting in \code{make/local}, so, e.g.,
+\code{list(CXXFLAGS = "-Wall")} drops any flags that \code{make/local} adds to
+\code{CXXFLAGS}. Settings meant for every model belong in \code{make/local}
+instead, see \code{\link[cmdstanr:cmdstan_make_local]{cmdstan_make_local()}}. See \code{\link[cmdstanr:stan_build_info]{stan_build_info()}} for an
+example of setting options and checking what the executable was built
+with, and the Stan case study \href{https://mc-stan.org/users/documentation/case-studies/reduce_sum_tutorial.html}{Reduce Sum: A Minimal Example}
+for using threading.}
 
-\item{stanc_options}{(list) Any Stan-to-C++ transpiler options to be used
-when compiling the model. See the \strong{Examples} section below as well as the
-\code{stanc} chapter of the CmdStan Guide for more details on available options:
-https://mc-stan.org/docs/cmdstan-guide/stanc.html.}
+\item{stanc_options}{(list) Options for stanc, the Stan compiler, when it
+turns the program into C++. Write a flag by name without the leading
+hyphens, as \code{list("O1")} or \code{list(O1 = TRUE)} to turn on stanc's
+optimizations, and an option that takes a value as
+\code{list(option = "value")}. \code{list(O1 = FALSE)} leaves the flag out, the
+same as not mentioning it. The \href{https://mc-stan.org/docs/stan-users-guide/using-stanc.html#stanc-args}{Using the Stan Compiler chapter of the Stan User's Guide}
+lists the options. They apply to this model only, and a flag set here
+replaces the same flag in \code{make/local}'s \code{STANCFLAGS}. Five flags that
+CmdStanR sets from its own arguments can't be given here: \code{include-paths}
+(use \code{include_paths}), \code{warn-pedantic} (\code{pedantic}), \code{allow-undefined}
+(\code{user_header}), \code{use-opencl} (\code{cpp_options = list(stan_opencl = TRUE)})
+and \code{name} (taken from the name of the Stan file). See
+\code{\link[cmdstanr:stan_build_info]{stan_build_info()}} for an example of checking what the executable was
+built with.}
 
-\item{force_recompile}{(logical) Should the model be recompiled even if was
-not modified since last compiled. The default is \code{FALSE}. Can also be set
-via a global \code{cmdstanr_force_recompile} option.}
+\item{force_recompile}{(logical) Whether to recompile the model
+even if \code{cmdstanr} finds that the executable is up to date.
+If \code{NULL}, use the \code{cmdstanr_force_recompile} global option.}
 
-\item{seed}{(positive integer(s)) A seed for the (P)RNG to pass to CmdStan.
-In the case of multi-chain sampling the single \code{seed} will automatically be
-augmented by the the run (chain) ID so that each chain uses a different
-seed. The exception is the transformed data block, which defaults to using
-same seed for all chains so that the same data is generated for all chains
-if RNG functions are used. The only time \code{seed} should be specified as a
-vector (one element per chain) is if RNG functions are used in transformed
-data and the goal is to generate \emph{different} data for each chain.}
+\item{seed}{(non-negative integer(s)) A seed for the (P)RNG to pass to
+CmdStan. In the case of multi-chain sampling the single \code{seed} will
+automatically be augmented by the run (chain) ID so that each chain uses a
+different seed. The exception is the transformed data block, which defaults
+to using same seed for all chains so that the same data is generated for
+all chains if RNG functions are used. The only time \code{seed} should be
+specified as a vector (one element per chain) is if RNG functions are used
+in transformed data and the goal is to generate \emph{different} data for each
+chain.}
 
 \item{refresh}{(non-negative integer) The number of iterations between
 printed screen updates. If \code{refresh = 0}, only error messages will be
@@ -156,60 +192,68 @@ printed.}
 variables declared in the parameters block of the Stan program. One of the
 following:
 \itemize{
-\item A real number \code{x>0}. This initializes \emph{all} parameters randomly between
-\verb{[-x,x]} on the \emph{unconstrained} parameter space.;
-\item The number \code{0}. This initializes \emph{all} parameters to \code{0};
-\item A character vector of paths (one per chain) to JSON or Rdump files
-containing initial values for all or some parameters. See
+\item A real number \code{x > 0}. This initializes \emph{all} parameters randomly between
+\verb{[-x, x]} on the \emph{unconstrained} parameter space.
+\item The number \code{0}. This initializes \emph{all} parameters to \code{0} on the
+\emph{unconstrained} parameter space.
+\item A character vector of paths to JSON or Rdump files containing initial
+values for all or some parameters. For MCMC and Pathfinder, if only a single
+file is provided it will be reused for all chains and paths. See
 \code{\link[cmdstanr:write_stan_json]{write_stan_json()}} to write \R objects to JSON files compatible with
 CmdStan.
 \item A list of lists containing initial values for all or some parameters. For
-MCMC the list should contain a sublist for each chain. For other model
-fitting methods there should be just one sublist. The sublists should have
-named elements corresponding to the parameters for which you are specifying
-initial values. See \strong{Examples}.
+MCMC the list should contain a sublist for each chain, and for Pathfinder it
+should contain a sublist for each path. For other model fitting methods
+there should be just one sublist. The sublists should have named elements
+corresponding to the parameters for which you are specifying initial
+values. See \strong{Examples}. A tuple parameter is given as an unnamed list
+of its elements and a complex parameter as an R complex value, see
+\code{\link[cmdstanr:write_stan_json]{write_stan_json()}}.
 \item A function that returns a single list with names corresponding to the
 parameters for which you are specifying initial values. The function can
-take no arguments or a single argument \code{chain_id}. For MCMC, if the
-function has argument \code{chain_id} it will be supplied with the chain id
-(from 1 to number of chains) when called to generate the initial values.
-See
-\strong{Examples}.
+take no arguments or a single argument \code{chain_id}. For MCMC and Pathfinder,
+the function is called once for each chain or path. If the function has the
+\code{chain_id} argument, it receives the chain or path number, starting at 1.
+See \strong{Examples}.
 \item A \code{\link[cmdstanr]{CmdStanMCMC}}, \code{\link[cmdstanr]{CmdStanMLE}}, \code{\link[cmdstanr]{CmdStanVB}}, \code{\link[cmdstanr]{CmdStanPathfinder}},
-or \code{\link[cmdstanr]{CmdStanLaplace}} fit object.
-If the fit object's parameters are only a subset of the model
-parameters then the other parameters will be drawn by Stan's default
-initialization. The fit object must have at least some parameters that are the
-same name and dimensions as the current Stan model. For the \code{sample} and
-\code{pathfinder} method, if the fit object has fewer draws than the requested
-number of chains/paths then the inits will be drawn using sampling with
-replacement. Otherwise sampling without replacement will be used.
-When a \code{\link[cmdstanr]{CmdStanPathfinder}} fit object is used as the init, if
-. \code{psis_resample} was set to \code{FALSE} and \code{calculate_lp} was
-set to \code{TRUE} (default), then resampling without replacement with Pareto
-smoothed weights will be used. If \code{psis_resample} was set to \code{TRUE} or
-\code{calculate_lp} was set to \code{FALSE} then sampling without replacement with
-uniform weights will be used to select the draws.
-PSIS resampling is used to select the draws for  \code{\link[cmdstanr]{CmdStanVB}},
-and \code{\link[cmdstanr]{CmdStanLaplace}} fit objects.
-\item A type inheriting from \code{posterior::draws}. If the draws object has less
-samples than the number of requested chains/paths then the inits will be
-drawn using sampling with replacement. Otherwise sampling without
-replacement will be used. If the draws object's parameters are only a subset
-of the model parameters then the other parameters will be drawn by Stan's
-default initialization. The fit object must have at least some parameters
+or \code{\link[cmdstanr]{CmdStanLaplace}} fit object. If the fit object's parameters are only a
+subset of the model parameters then the other parameters will be drawn by
+Stan's default initialization. The fit object must have at least some
+parameters that are the same name and dimensions as the current Stan model.
+For the \code{sample} and \code{pathfinder} methods, which need one initialization per
+chain or path, the inits are drawn from the fit object without replacement,
+so it must contain at least as many draws as the number of chains/paths. For
+\code{\link[cmdstanr]{CmdStanVB}}, \code{\link[cmdstanr]{CmdStanLaplace}}, and \code{\link[cmdstanr]{CmdStanPathfinder}} fit objects the
+draws must additionally be \emph{distinct}. A \code{\link[cmdstanr]{CmdStanMLE}} fit object is the
+exception: its single draw (the mode) is used to initialize every chain or
+path. When a \code{\link[cmdstanr]{CmdStanPathfinder}} fit object is used as the init, if
+CmdStan actually performed PSIS resampling (which requires \code{num_paths > 1},
+\code{psis_resample = TRUE}, and \code{calculate_lp = TRUE}), CmdStanR selects from
+the returned draws using uniform weights to avoid applying importance
+weights again. If CmdStan did not PSIS-resample the output and
+\code{calculate_lp = TRUE}, CmdStanR selects draws using Pareto-smoothed
+importance weights. This includes single-path fits with
+\code{psis_resample = TRUE}, because CmdStan does not PSIS-resample single-path
+output. If \code{calculate_lp = FALSE}, uniform weights are used because
+importance weights cannot be calculated. PSIS resampling is used to select
+the draws for \code{\link[cmdstanr]{CmdStanVB}}, and \code{\link[cmdstanr]{CmdStanLaplace}} fit objects.
+\item A type inheriting from \code{posterior::draws}. If the draws object has fewer
+draws than the number of requested chains/paths, the draws are reused in
+their existing order until each chain/path has an initialization. If there
+are more draws than requested chains/paths, draws are selected uniformly
+without replacement. If the draws object's parameters are only a subset of
+the model parameters then the other parameters will be drawn by Stan's
+default initialization. The draws object must have at least some parameters
 that are the same name and dimensions as the current Stan model.
 }}
 
 \item{save_latent_dynamics}{(logical) Should auxiliary diagnostic information
-about the latent dynamics be written to temporary diagnostic CSV files?
-This argument replaces CmdStan's \code{diagnostic_file} argument and the content
-written to CSV is controlled by the user's CmdStan installation and not
-CmdStanR (for some algorithms no content may be written). The default is
-\code{FALSE}, which is appropriate for almost every use case. To save the
-temporary files created when \code{save_latent_dynamics=TRUE} see the
-\code{\link[cmdstanr:fit-method-save_latent_dynamics_files]{$save_latent_dynamics_files()}}
-method.}
+about the sampler or variational algorithm be written to diagnostic CSV
+files? This argument replaces CmdStan's \code{diagnostic_file} argument. The
+content is controlled by the user's CmdStan installation. The default is
+\code{FALSE}, which is appropriate for almost every use case. To save temporary
+diagnostic files permanently, use
+\code{\link[cmdstanr:fit-method-save_latent_dynamics_files]{$save_latent_dynamics_files()}}.}
 
 \item{output_dir}{(string) A path to a directory where CmdStan should write
 its output CSV files. For MCMC there will be one file per chain; for other
@@ -252,14 +296,16 @@ of the objective.}
 
 \item{eval_elbo}{(positive integer) Evaluate ELBO every Nth iteration.}
 
-\item{output_samples}{(positive integer) Use \code{draws} argument instead.
-\code{output_samples} will be deprecated in the future.}
+\item{output_samples}{(positive integer) Number of approximate posterior
+samples to draw and save. Passed to the \code{draws} argument of
+the \verb{$variational()} method.}
 
-\item{sig_figs}{(positive integer) The number of significant figures used
-when storing the output values. By default, CmdStan represent the output
-values with 6 significant figures. The upper limit for \code{sig_figs} is 18.
-Increasing this value will result in larger output CSV files and thus an
-increased usage of disk space.}
+\item{sig_figs}{(positive integer) The number of significant figures (up to a
+maximum of 18) to use when storing the output values. If \code{NULL} (the
+default), the default from the installed CmdStan version is used. Use
+\code{\link[cmdstanr:model-method-cmdstan_defaults]{$cmdstan_defaults()}} to check that
+default. Increasing this value will result in larger output CSV files and
+thus an increased usage of disk space.}
 
 \item{data_copy}{Character vector of names of scalars in \code{data}.
 These values will be inserted as columns in the output data frame
@@ -511,8 +557,9 @@ to run variational Bayes multiple times and
 save only the summary output from each run.
 }
 \details{
-Most of the arguments are passed to the \verb{$compile()}
-and \verb{$variational()} methods of the \code{CmdStanModel} class. If you
+Most of the arguments are passed to
+\code{cmdstanr::cmdstan_model()}
+and the \verb{$variational()} method of the \code{CmdStanModel} class. If you
 previously compiled the model in an upstream \code{\link[=tar_stan_compile]{tar_stan_compile()}}
 target, then the model should not recompile.
 }

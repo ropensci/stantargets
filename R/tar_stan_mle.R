@@ -2,8 +2,9 @@
 #' @export
 #' @description `tar_stan_mle()` creates targets to optimize a Stan model once
 #'   per model and separately save draws-like output and summary-like output.
-#' @details Most of the arguments are passed to the `$compile()`,
-#'  `$optimize()`, and `$summary()` methods of the `CmdStanModel` class.
+#' @details Most of the arguments are passed to
+#'   `cmdstanr::cmdstan_model()`, the `$optimize()` method of the
+#'   `CmdStanModel` class, and the `$summary()` method of the fit.
 #'   If you previously compiled the model in an upstream [tar_stan_compile()]
 #'   target, then the model should not recompile.
 #' @family optimization
@@ -33,12 +34,14 @@
 #'     Returns a long data frame of MLEs.
 #'     Omitted if `summary = FALSE`.
 #' @inheritSection tar_stan_compile Target objects
-#' @inheritParams cmdstanr::cmdstan_model
 #' @inheritParams tar_stan_compile_run
 #' @inheritParams tar_stan_mle_run
 #' @inheritParams tar_stan_summary
 #' @inheritParams tar_stan_mcmc
 #' @inheritParams targets::tar_target
+#' @param save_latent_dynamics Deprecated and ignored.
+#'   CmdStan does not write latent dynamics files for optimization,
+#'   and `cmdstanr` 1.0.0 removed the argument from `$optimize()`.
 #' @examples
 #' if (Sys.getenv("TAR_LONG_EXAMPLES") == "true") {
 #' targets::tar_dir({ # tar_dir() runs code from a temporary directory.
@@ -78,7 +81,7 @@ tar_stan_mle <- function(
   seed = NULL,
   refresh = NULL,
   init = NULL,
-  save_latent_dynamics = FALSE,
+  save_latent_dynamics = NULL,
   output_dir = NULL,
   algorithm = NULL,
   init_alpha = NULL,
@@ -120,6 +123,7 @@ tar_stan_mle <- function(
   tar_stan_deprecate(summary, "return_summary")
   return_draws <- draws %|||% return_draws
   return_summary <- summary %|||% return_summary
+  deprecate_save_latent_dynamics(save_latent_dynamics)
   envir <- tar_option_get("envir")
   compile <- match.arg(compile)
   targets::tar_assert_chr(stan_files)
@@ -173,7 +177,6 @@ tar_stan_mle <- function(
     seed = seed,
     refresh = refresh,
     init = init,
-    save_latent_dynamics = save_latent_dynamics,
     output_dir = output_dir,
     algorithm = algorithm,
     init_alpha = init_alpha,
@@ -315,7 +318,6 @@ tar_stan_mle_run <- function(
   seed,
   refresh,
   init,
-  save_latent_dynamics,
   output_dir,
   algorithm,
   init_alpha,
@@ -343,7 +345,6 @@ tar_stan_mle_run <- function(
   }
   model <- cmdstanr::cmdstan_model(
     stan_file = file,
-    compile = TRUE,
     quiet = quiet,
     dir = dir,
     pedantic = pedantic,
@@ -362,7 +363,6 @@ tar_stan_mle_run <- function(
     seed = seed,
     refresh = refresh,
     init = init,
-    save_latent_dynamics = save_latent_dynamics,
     output_dir = output_dir,
     algorithm = algorithm,
     init_alpha = init_alpha,

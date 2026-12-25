@@ -71,18 +71,26 @@ appendices in the CmdStan guide for details on using these formats.
 \item{fitted_params}{(multiple options) The parameter draws to use. One of
 the following:
 \itemize{
-\item A \link[cmdstanr]{CmdStanMCMC} or \link[cmdstanr]{CmdStanVB} fitted model object.
-\item A \link[posterior:draws_array]{posterior::draws_array} (for MCMC) or \link[posterior:draws_matrix]{posterior::draws_matrix} (for
-VB) object returned by CmdStanR's \code{\link[cmdstanr:fit-method-draws]{$draws()}} method.
-\item A character vector of paths to CmdStan CSV output files.
+\item A \link[cmdstanr]{CmdStanMCMC}, \link[cmdstanr]{CmdStanMLE}, \link[cmdstanr]{CmdStanLaplace}, \link[cmdstanr]{CmdStanVB}, or
+\link[cmdstanr]{CmdStanPathfinder} fitted model object.
+\item A \link[posterior:draws_array]{posterior::draws_array} or \link[posterior:draws_matrix]{posterior::draws_matrix} object returned by
+CmdStanR's \code{\link[cmdstanr:fit-method-draws]{$draws()}} method.
+\item A character vector of paths to CmdStan CSV output files (\code{.csv},
+\code{.csv.gz} or \code{.csv.bz2}).
 }
 
-NOTE: if you plan on making many calls to \verb{$generate_quantities()} then the
-most efficient option is to pass the paths of the CmdStan CSV output files
-(this avoids CmdStanR having to rewrite the draws contained in the fitted
-model object to CSV each time). If you no longer have the CSV files you can
-use \code{\link[cmdstanr:draws_to_csv]{draws_to_csv()}} once to write them and then pass the resulting file
-paths to \verb{$generate_quantities()} as many times as needed.}
+For a \link[cmdstanr]{CmdStanMLE} object, optimization supplies one point estimate, so
+generated quantities that use RNG functions produce only one simulation.
+For \link[cmdstanr]{CmdStanLaplace}, \link[cmdstanr]{CmdStanVB}, and \link[cmdstanr]{CmdStanPathfinder} objects, generated
+quantities are evaluated once per approximate draw.
+
+NOTE: CmdStan CSV paths are used directly. A \link[cmdstanr]{CmdStanMCMC} object also reuses
+its original output files when they are available. If any of those files are
+unavailable, CmdStanR writes the in-memory draws to temporary CSV files.
+Other fitted model objects and posterior draws objects are converted to
+temporary CSV files on each call. For repeated calls that require this
+conversion, we recommend using \code{\link[cmdstanr:draws_to_csv]{draws_to_csv()}} once and passing the
+resulting paths to \verb{$generate_quantities()}.}
 
 \item{batches}{Number of batches. Each batch is a sequence
 of branch targets containing multiple reps. Each rep
@@ -95,14 +103,26 @@ combine all the model results
 into a single data frame downstream. Convenient, but
 duplicates data.}
 
-\item{compile}{(logical) Do compilation? The default is \code{TRUE}. If \code{FALSE}
-compilation can be done later via the \code{\link[cmdstanr:model-method-compile]{$compile()}}
-method.}
+\item{compile}{Character of length 1. If \code{"original"}, then
+\code{cmdstan} will compile the source file right before running
+it (or skip compilation if the binary is up to date). This
+assumes the worker has access to the file. If the worker
+is running on a remote computer that does not have access
+to the model file, set to \code{"copy"} instead. \code{compile = "copy"}
+means the pipeline will read the lines of the original Stan model file
+and send them to the worker. The worker writes the lines
+to a local copy and compiles the model from there, so it
+no longer needs access to the original Stan model file on your
+local machine. However, as a result, the Stan model re-compiles
+every time the main target reruns.}
 
 \item{quiet}{(logical) Should the verbose output from CmdStan during
 compilation be suppressed? The default is \code{TRUE}, but if you encounter an
 error we recommend trying again with \code{quiet=FALSE} to see more of the
-output.}
+output. In an interactive session a message says whether the executable
+was reused or rebuilt, and why. With \code{quiet = FALSE} it is printed in
+every session, so a batch job's log shows whether the model was
+recompiled.}
 
 \item{stdout}{Character of length 1, file path to write the stdout stream
 of the model when it runs. Set to \code{NULL} to print to the console.
@@ -115,43 +135,67 @@ Set to \code{R.utils::nullfile()} to suppress stderr.
 Does not apply to messages, warnings, or errors.}
 
 \item{dir}{(string) The path to the directory in which to store the CmdStan
-executable (or \code{.hpp} file if using \verb{$save_hpp_file()}). The default is the
-same location as the Stan program.}
+executable. The default is the same location as the Stan program.}
 
 \item{pedantic}{(logical) Should pedantic mode be turned on? The default is
 \code{FALSE}. Pedantic mode attempts to warn you about potential issues in your
 Stan program beyond syntax errors. For details see the \href{https://mc-stan.org/docs/stan-users-guide/pedantic-mode.html}{\emph{Pedantic mode} section} in
-the Stan Reference Manual. \strong{Note:} to do a pedantic check for a model
-without compiling it or for a model that is already compiled the
-\code{\link[cmdstanr:model-method-check_syntax]{$check_syntax()}} method can be used instead.}
+the Stan User's Guide. The check runs whether or not the executable is
+rebuilt. To check a program without building it use
+\code{\link[cmdstanr:model-method-check_syntax]{check_syntax_stan_file()}}.}
 
 \item{include_paths}{(character vector) Paths to directories where Stan
 should look for files specified in \verb{#include} directives in the Stan
-program.}
+program. Relative paths are resolved against the working directory when
+the model object is created and stored as absolute paths, so subsequent
+changes to the working directory do not affect them. When the program
+contains \verb{#include} directives and no paths are given, the program's own
+directory is used.}
 
-\item{cpp_options}{(list) Any makefile options to be used when compiling the
-model (\code{STAN_THREADS}, \code{STAN_MPI}, \code{STAN_OPENCL}, etc.). Anything you would
-otherwise write in the \code{make/local} file. For an example of using threading
-see the Stan case study
-\href{https://mc-stan.org/users/documentation/case-studies/reduce_sum_tutorial.html}{Reduce Sum: A Minimal Example}.}
+\item{cpp_options}{(list) Options for building the model's executable,
+written as \code{list(NAME = value)}, for example \code{list(stan_threads = TRUE)}
+to build with threading or \code{list(stan_no_range_checks = TRUE)} to skip
+the range checks on indexing. The names are CmdStan's makefile variables
+(\code{stan_threads}, \code{stan_opencl}, \code{stan_no_range_checks},
+\code{stan_cpp_optims}, \code{stan_mpi}, \code{CXXFLAGS}, etc.), in any casing. \code{TRUE}
+turns an option on and \code{FALSE} or \code{NULL} turns it off, even when
+\code{make/local} turns it on. The options apply to this model only, and each
+one replaces the same variable's setting in \code{make/local}, so, e.g.,
+\code{list(CXXFLAGS = "-Wall")} drops any flags that \code{make/local} adds to
+\code{CXXFLAGS}. Settings meant for every model belong in \code{make/local}
+instead, see \code{\link[cmdstanr:cmdstan_make_local]{cmdstan_make_local()}}. See \code{\link[cmdstanr:stan_build_info]{stan_build_info()}} for an
+example of setting options and checking what the executable was built
+with, and the Stan case study \href{https://mc-stan.org/users/documentation/case-studies/reduce_sum_tutorial.html}{Reduce Sum: A Minimal Example}
+for using threading.}
 
-\item{stanc_options}{(list) Any Stan-to-C++ transpiler options to be used
-when compiling the model. See the \strong{Examples} section below as well as the
-\code{stanc} chapter of the CmdStan Guide for more details on available options:
-https://mc-stan.org/docs/cmdstan-guide/stanc.html.}
+\item{stanc_options}{(list) Options for stanc, the Stan compiler, when it
+turns the program into C++. Write a flag by name without the leading
+hyphens, as \code{list("O1")} or \code{list(O1 = TRUE)} to turn on stanc's
+optimizations, and an option that takes a value as
+\code{list(option = "value")}. \code{list(O1 = FALSE)} leaves the flag out, the
+same as not mentioning it. The \href{https://mc-stan.org/docs/stan-users-guide/using-stanc.html#stanc-args}{Using the Stan Compiler chapter of the Stan User's Guide}
+lists the options. They apply to this model only, and a flag set here
+replaces the same flag in \code{make/local}'s \code{STANCFLAGS}. Five flags that
+CmdStanR sets from its own arguments can't be given here: \code{include-paths}
+(use \code{include_paths}), \code{warn-pedantic} (\code{pedantic}), \code{allow-undefined}
+(\code{user_header}), \code{use-opencl} (\code{cpp_options = list(stan_opencl = TRUE)})
+and \code{name} (taken from the name of the Stan file). See
+\code{\link[cmdstanr:stan_build_info]{stan_build_info()}} for an example of checking what the executable was
+built with.}
 
-\item{force_recompile}{(logical) Should the model be recompiled even if was
-not modified since last compiled. The default is \code{FALSE}. Can also be set
-via a global \code{cmdstanr_force_recompile} option.}
+\item{force_recompile}{(logical) Whether to recompile the model
+even if \code{cmdstanr} finds that the executable is up to date.
+If \code{NULL}, use the \code{cmdstanr_force_recompile} global option.}
 
-\item{seed}{(positive integer(s)) A seed for the (P)RNG to pass to CmdStan.
-In the case of multi-chain sampling the single \code{seed} will automatically be
-augmented by the the run (chain) ID so that each chain uses a different
-seed. The exception is the transformed data block, which defaults to using
-same seed for all chains so that the same data is generated for all chains
-if RNG functions are used. The only time \code{seed} should be specified as a
-vector (one element per chain) is if RNG functions are used in transformed
-data and the goal is to generate \emph{different} data for each chain.}
+\item{seed}{(non-negative integer(s)) A seed for the (P)RNG to pass to
+CmdStan. In the case of multi-chain sampling the single \code{seed} will
+automatically be augmented by the run (chain) ID so that each chain uses a
+different seed. The exception is the transformed data block, which defaults
+to using same seed for all chains so that the same data is generated for
+all chains if RNG functions are used. The only time \code{seed} should be
+specified as a vector (one element per chain) is if RNG functions are used
+in transformed data and the goal is to generate \emph{different} data for each
+chain.}
 
 \item{output_dir}{(string) A path to a directory where CmdStan should write
 its output CSV files. For MCMC there will be one file per chain; for other
@@ -170,11 +214,12 @@ files are removed when the fitted model object is \link[base:gc]{garbage collect
 corresponding to the defaults used by \verb{$save_output_files()}.
 }}
 
-\item{sig_figs}{(positive integer) The number of significant figures used
-when storing the output values. By default, CmdStan represent the output
-values with 6 significant figures. The upper limit for \code{sig_figs} is 18.
-Increasing this value will result in larger output CSV files and thus an
-increased usage of disk space.}
+\item{sig_figs}{(positive integer) The number of significant figures (up to a
+maximum of 18) to use when storing the output values. If \code{NULL} (the
+default), the default from the installed CmdStan version is used. Use
+\code{\link[cmdstanr:model-method-cmdstan_defaults]{$cmdstan_defaults()}} to check that
+default. Increasing this value will result in larger output CSV files and
+thus an increased usage of disk space.}
 
 \item{parallel_chains}{(positive integer) The \emph{maximum} number of MCMC chains
 to run in parallel. If \code{parallel_chains} is not specified then the default
@@ -183,12 +228,16 @@ session by \code{options(mc.cores=value)}. If the \code{"mc.cores"} option has n
 been set then the default is \code{1}.}
 
 \item{threads_per_chain}{(positive integer) If the model was
-\link[cmdstanr:model-method-compile]{compiled} with threading support, the number of
+\link[cmdstanr:cmdstan_model]{compiled} with threading support, the number of
 threads to use in parallelized sections \emph{within} an MCMC chain (e.g., when
 using the Stan functions \code{reduce_sum()} or \code{map_rect()}). This is in
 contrast with \code{parallel_chains}, which specifies the number of chains to
 run in parallel. The actual number of CPU cores used is
-\code{parallel_chains*threads_per_chain}. For an example of using threading see
+\code{parallel_chains*threads_per_chain}. If not set, CmdStan uses one
+thread, or the value of the \code{STAN_NUM_THREADS} environment variable if
+that is set. A model built with threading pays a small, constant cost
+even when it runs on one thread, so build with threading only the models
+that use it. For an example of using threading see
 the Stan case study \href{https://mc-stan.org/users/documentation/case-studies/reduce_sum_tutorial.html}{Reduce Sum: A Minimal Example}.}
 
 \item{variables}{(character vector) Optionally, the names of the variables
@@ -442,8 +491,9 @@ to run generated quantities multiple times and
 save only the draws from each run.
 }
 \details{
-Most of the arguments are passed to the \verb{$compile()}
-and \verb{$sample()} methods of the \code{CmdStanModel} class. If you
+Most of the arguments are passed to
+\code{cmdstanr::cmdstan_model()}
+and the \verb{$sample()} method of the \code{CmdStanModel} class. If you
 previously compiled the model in an upstream \code{\link[=tar_stan_compile]{tar_stan_compile()}}
 target, then the model should not recompile.
 }

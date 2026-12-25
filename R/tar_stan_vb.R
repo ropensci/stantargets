@@ -2,8 +2,9 @@
 #' @export
 #' @description Targets to run a Stan model once with
 #'   variational Bayes and save multiple outputs.
-#' @details Most of the arguments are passed to the `$compile()`,
-#'  `$variational()`, and `$summary()` methods of the `CmdStanModel` class.
+#' @details Most of the arguments are passed to
+#'   `cmdstanr::cmdstan_model()`, the `$variational()` method of the
+#'   `CmdStanModel` class, and the `$summary()` method of the fit.
 #'   If you previously compiled the model in an upstream [tar_stan_compile()]
 #'   target, then the model should not recompile.
 #' @family variational Bayes
@@ -31,7 +32,6 @@
 #'     Returns a tidy data frame of summaries.
 #'     Omitted if `summary = FALSE`.
 #' @inheritSection tar_stan_compile Target objects
-#' @inheritParams cmdstanr::cmdstan_model
 #' @inheritParams tar_stan_compile_run
 #' @inheritParams tar_stan_vb_run
 #' @inheritParams tar_stan_summary
@@ -299,6 +299,9 @@ tar_stan_vb <- function(
 #' @return A `CmdStanFit` object.
 #' @inheritParams tar_stan_mcmc_run
 #' @inheritParams cmdstanr::`model-method-variational`
+#' @param output_samples (positive integer) Number of approximate posterior
+#'   samples to draw and save. Passed to the `draws` argument of
+#'   the `$variational()` method.
 tar_stan_vb_run <- function(
   stan_file,
   data,
@@ -344,7 +347,6 @@ tar_stan_vb_run <- function(
   }
   model <- cmdstanr::cmdstan_model(
     stan_file = file,
-    compile = TRUE,
     quiet = quiet,
     dir = dir,
     pedantic = pedantic,

@@ -2,8 +2,9 @@
 #' @export
 #' @description Targets to run MCMC multiple times and
 #'   save only the summary output from each run.
-#' @details Most of the arguments are passed to the `$compile()`
-#'   and `$sample()` methods of the `CmdStanModel` class. If you
+#' @details Most of the arguments are passed to
+#'   `cmdstanr::cmdstan_model()`
+#'   and the `$sample()` method of the `CmdStanModel` class. If you
 #'   previously compiled the model in an upstream [tar_stan_compile()]
 #'   target, then the model should not recompile.
 #' @family MCMC

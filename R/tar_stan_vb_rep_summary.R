@@ -4,8 +4,9 @@
 #'   to run variational Bayes multiple times and
 #'   save only the summary output from each run.
 #' @inheritSection tar_stan_mcmc_rep Seeds
-#' @details Most of the arguments are passed to the `$compile()`
-#'   and `$variational()` methods of the `CmdStanModel` class. If you
+#' @details Most of the arguments are passed to
+#'   `cmdstanr::cmdstan_model()`
+#'   and the `$variational()` method of the `CmdStanModel` class. If you
 #'   previously compiled the model in an upstream [tar_stan_compile()]
 #'   target, then the model should not recompile.
 #' @family variational Bayes

@@ -4,8 +4,8 @@
 #'   to compile a Stan model on the local file system and return the
 #'   original Stan model file. Does not compile the model
 #'   if the compilation is already up to date.
-#' @details Most of the arguments are passed to the
-#'   `$compile()` method of the `CmdStanModel` class.
+#' @details Most of the arguments are passed to
+#'   `cmdstanr::cmdstan_model()`, which compiles the model.
 #'   For details, visit <https://mc-stan.org/cmdstanr/reference/>.
 #' @return `tar_stan_compile()` returns a target object to compile a Stan file.
 #'   The return value of this target is a character vector
@@ -182,7 +182,9 @@ tar_stan_compile_command <- function(
 #' @description Not a user-side function. Do not invoke directly.
 #' @return Character of length 1, the value of `stan_file`.
 #' @inheritParams cmdstanr::cmdstan_model
-#' @inheritParams cmdstanr::`model-method-compile`
+#' @param force_recompile (logical) Whether to recompile the model
+#'   even if `cmdstanr` finds that the executable is up to date.
+#'   If `NULL`, use the `cmdstanr_force_recompile` global option.
 #' @param stdout Character of length 1, file path to write the stdout stream
 #'   of the model when it runs. Set to `NULL` to print to the console.
 #'   Set to `R.utils::nullfile()` to suppress stdout.
@@ -212,7 +214,6 @@ tar_stan_compile_run <- function(
   assert_stan_file(stan_file)
   model <- cmdstanr::cmdstan_model(
     stan_file = stan_file,
-    compile = TRUE,
     quiet = quiet,
     dir = dir,
     pedantic = pedantic,

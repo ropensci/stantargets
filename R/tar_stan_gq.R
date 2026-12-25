@@ -3,10 +3,10 @@
 #' @description `tar_stan_gq()` creates targets to run
 #'   the generated quantities of a Stan model and save
 #'   draws and summaries separately.
-#' @details Most of the arguments are passed to the `$compile()`,
-#'  `$generate_quantities()`, and `$summary()` methods
-#'   of the `CmdStanModel` class. If you
-#'   previously compiled the model in an upstream [tar_stan_compile()]
+#' @details Most of the arguments are passed to
+#'   `cmdstanr::cmdstan_model()`, the `$generate_quantities()` method of the
+#'   `CmdStanModel` class, and the `$summary()` method of the fit.
+#'   If you previously compiled the model in an upstream [tar_stan_compile()]
 #'   target, then the model should not recompile.
 #' @family generated quantities
 #' @return `tar_stan_gq()` returns list of target objects.
@@ -34,7 +34,6 @@
 #'     Returns a tidy data frame of summaries.
 #'     Omitted if `summary = FALSE`.
 #' @inheritSection tar_stan_compile Target objects
-#' @inheritParams cmdstanr::cmdstan_model
 #' @inheritParams tar_stan_compile_run
 #' @inheritParams tar_stan_gq_run
 #' @inheritParams tar_stan_summary
@@ -292,7 +291,7 @@ tar_stan_gq <- function(
 #' @keywords internal
 #' @description Not a user-side function. Do not invoke directly.
 #' @return A `CmdStanFit` object.
-#' @inheritParams cmdstanr::cmdstan_model
+#' @inheritParams tar_stan_compile_run
 #' @inheritParams cmdstanr::`model-method-generate-quantities`
 #' @inheritParams tar_stan_mcmc_run
 tar_stan_gq_run <- function(
@@ -330,7 +329,6 @@ tar_stan_gq_run <- function(
   }
   model <- cmdstanr::cmdstan_model(
     stan_file = file,
-    compile = TRUE,
     quiet = quiet,
     dir = dir,
     pedantic = pedantic,

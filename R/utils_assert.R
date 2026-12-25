@@ -16,6 +16,16 @@ tar_stan_deprecate <- function(x, alternative) {
   }
 }
 
+deprecate_save_latent_dynamics <- function(save_latent_dynamics) {
+  if (!is.null(save_latent_dynamics)) {
+    targets::tar_warn_deprecate(
+      "Argument save_latent_dynamics is deprecated and ignored for ",
+      "optimization because CmdStan does not write latent dynamics ",
+      "files for this algorithm."
+    )
+  }
+}
+
 assert_variables_fit <- function(variables, variables_fit) {
   if (!is.null(variables_fit) && length(setdiff(variables, variables_fit))) {
     msg <- paste(

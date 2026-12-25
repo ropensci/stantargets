@@ -9,10 +9,11 @@
 #'   <https://books.ropensci.org/targets-design/>
 #'   to learn about the structure and composition of target objects.
 #' @inheritParams tar_stan_mle_rep_run
+#' @param save_latent_dynamics Deprecated and ignored.
+#'   See [tar_stan_mle()] for details.
 #' @inheritParams tar_stan_mcmc_rep
 #' @inheritParams tar_stan_summary
-#' @inheritParams cmdstanr::cmdstan_model
-#' @inheritParams cmdstanr::`model-method-compile`
+#' @inheritParams tar_stan_compile_run
 #' @inheritParams cmdstanr::`model-method-optimize`
 #' @inheritParams cmdstanr::`fit-method-draws`
 #' @inheritParams targets::tar_target
@@ -37,7 +38,7 @@ tar_stan_mle_rep <- function(
   seed = NULL,
   refresh = NULL,
   init = NULL,
-  save_latent_dynamics = FALSE,
+  save_latent_dynamics = NULL,
   output_dir = NULL,
   algorithm = NULL,
   init_alpha = NULL,
@@ -70,6 +71,7 @@ tar_stan_mle_rep <- function(
   cue = targets::tar_option_get("cue"),
   description = targets::tar_option_get("description")
 ) {
+  deprecate_save_latent_dynamics(save_latent_dynamics)
   envir <- tar_option_get("envir")
   compile <- match.arg(compile)
   targets::tar_assert_chr(stan_files)
@@ -123,7 +125,6 @@ tar_stan_mle_rep <- function(
     seed = seed,
     refresh = refresh,
     init = init,
-    save_latent_dynamics = save_latent_dynamics,
     output_dir = output_dir,
     algorithm = algorithm,
     init_alpha = init_alpha,
@@ -270,8 +271,7 @@ tar_stan_mle_rep <- function(
 #' @keywords internal
 #' @description Not a user-side function. Do not invoke directly.
 #' @return A data frame of posterior summaries.
-#' @inheritParams cmdstanr::cmdstan_model
-#' @inheritParams cmdstanr::`model-method-compile`
+#' @inheritParams tar_stan_compile_run
 #' @inheritParams cmdstanr::`model-method-optimize`
 #' @inheritParams cmdstanr::`fit-method-draws`
 tar_stan_mle_rep_run <- function(
@@ -293,7 +293,6 @@ tar_stan_mle_rep_run <- function(
   seed,
   refresh,
   init,
-  save_latent_dynamics,
   output_dir,
   algorithm,
   init_alpha,
@@ -325,7 +324,6 @@ tar_stan_mle_rep_run <- function(
   file <- grep("*.stan$", file, value = TRUE)
   model <- cmdstanr::cmdstan_model(
     stan_file = file,
-    compile = TRUE,
     quiet = quiet,
     dir = dir,
     pedantic = pedantic,
@@ -345,7 +343,6 @@ tar_stan_mle_rep_run <- function(
       model = model,
       refresh = refresh,
       init = init,
-      save_latent_dynamics = save_latent_dynamics,
       output_dir = output_dir,
       algorithm = algorithm,
       init_alpha = init_alpha,
@@ -376,7 +373,6 @@ tar_stan_mle_rep_run_rep <- function(
   model,
   refresh,
   init,
-  save_latent_dynamics,
   output_dir,
   algorithm,
   init_alpha,
@@ -405,7 +401,6 @@ tar_stan_mle_rep_run_rep <- function(
     seed = stan_seed,
     refresh = refresh,
     init = init,
-    save_latent_dynamics = save_latent_dynamics,
     output_dir = output_dir,
     algorithm = algorithm,
     init_alpha = init_alpha,
