@@ -356,8 +356,7 @@ tar_stan_gq_rep_run_rep <- function(
   summary_args,
   transform
 ) {
-  stan_seed <- data$.seed + 1L
-  stan_seed <- if_any(is.null(seed), stan_seed, stan_seed + seed)
+  stan_seed <- produce_stan_seed(data$.seed, seed)
   withr::local_seed(stan_seed[1])
   stan_data <- data
   stan_data$.dataset_id <- NULL

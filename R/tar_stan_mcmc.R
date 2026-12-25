@@ -484,7 +484,7 @@ tar_stan_mcmc_run <- function(
     force_recompile = force_recompile
   )
   if (is.null(seed)) {
-    seed <- abs(targets::tar_seed_get()) + 1L
+    seed <- produce_stan_seed(abs(targets::tar_seed_get()))
   }
   stan_data <- data
   stan_data$.join_data <- NULL

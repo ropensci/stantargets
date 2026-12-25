@@ -46,6 +46,16 @@ produce_seed_rep <- function(name, batch, rep, reps) {
   abs(targets::tar_seed_create(as.character(scalar), global_seed = seed))
 }
 
+# Wrap large seeds around the integer limit, and use a random seed
+# if tar_option_get("seed") is NA.
+produce_stan_seed <- function(base, seed = NULL) {
+  max <- .Machine$integer.max
+  if (anyNA(base)) {
+    base <- sample.int(max, 1L)
+  }
+  as.integer((as.numeric(base) + (seed %|||% 0)) %% max) + 1L
+}
+
 list_nonempty <- function(list) {
   index <- vapply(list, FUN.VALUE = logical(1), FUN = function(x) {
     is.null(x)
