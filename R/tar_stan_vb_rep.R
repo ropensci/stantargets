@@ -260,6 +260,8 @@ tar_stan_vb_rep <- function(
     target_data = target_data,
     target_output = target_output,
     packages = packages,
+    format_df = format_df,
+    repository = repository,
     error = error,
     memory = memory,
     garbage_collection = garbage_collection,

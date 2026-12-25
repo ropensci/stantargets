@@ -28,6 +28,22 @@ targets::tar_test("tar_stan_summary() with defaults", {
   expect_true("lp__" %in% out$variable)
 })
 
+targets::tar_test("tar_stan_summary() target settings", {
+  resources <- targets::tar_resources(
+    qs = targets::tar_resources_qs()
+  )
+  out <- tar_stan_summary(
+    x,
+    fit = fit,
+    resources = resources,
+    storage = "main",
+    retrieval = "main"
+  )
+  expect_equal(out$settings$resources, resources)
+  expect_equal(out$settings$storage, "main")
+  expect_equal(out$settings$retrieval, "main")
+})
+
 targets::tar_test("tar_stan_summary() with custom summaries", {
   skip_on_cran()
   skip_if_missing_cmdstan()

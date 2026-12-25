@@ -96,6 +96,9 @@ tar_stan_summary <- function(
     garbage_collection = garbage_collection,
     deployment = deployment,
     priority = priority,
+    resources = resources,
+    storage = storage,
+    retrieval = retrieval,
     cue = cue,
     description = description
   )
