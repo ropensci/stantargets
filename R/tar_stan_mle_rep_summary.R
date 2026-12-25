@@ -4,8 +4,9 @@
 #'   to run maximum likelihood multiple times per model and
 #'   save the MLEs in a long-form summary-like data frame.
 #' @inheritSection tar_stan_mcmc_rep Seeds
-#' @details Most of the arguments are passed to the `$compile()`
-#'   and `$optimize()` methods of the `CmdStanModel` class. If you
+#' @details Most of the arguments are passed to
+#'   `cmdstanr::cmdstan_model()`
+#'   and the `$optimize()` method of the `CmdStanModel` class. If you
 #'   previously compiled the model in an upstream [tar_stan_compile()]
 #'   target, then the model should not recompile.
 #' @family optimization
@@ -80,7 +81,7 @@ tar_stan_mle_rep_summary <- function(
   seed = NULL,
   refresh = NULL,
   init = NULL,
-  save_latent_dynamics = FALSE,
+  save_latent_dynamics = NULL,
   output_dir = NULL,
   algorithm = NULL,
   init_alpha = NULL,

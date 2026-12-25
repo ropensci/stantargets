@@ -17,6 +17,22 @@ targets::tar_test("tar_stan_deprecate()", {
   )
 })
 
+targets::tar_test("deprecate save_latent_dynamics for optimization", {
+  tar_stan_example_file("a.stan")
+  expect_silent(tar_stan_mle(model, stan_files = "a.stan"))
+  expect_warning(
+    tar_stan_mle(model, stan_files = "a.stan", save_latent_dynamics = TRUE),
+    class = "tar_condition_deprecate"
+  )
+  for (factory in list(tar_stan_mle_rep_draws, tar_stan_mle_rep_summary)) {
+    expect_silent(factory(model, stan_files = "a.stan"))
+    expect_warning(
+      factory(model, stan_files = "a.stan", save_latent_dynamics = TRUE),
+      class = "tar_condition_deprecate"
+    )
+  }
+})
+
 targets::tar_test("assert_transform()", {
   targets::tar_option_set(envir = new.env(parent = emptyenv()))
   envir <- targets::tar_option_get("envir")

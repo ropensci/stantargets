@@ -61,12 +61,16 @@ on the result to locally recreate the target's initial RNG state.}
 \item{stan_file}{(string) The path to a \code{.stan} file containing a Stan
 program. The helper function \code{\link[cmdstanr:write_stan_file]{write_stan_file()}} is provided for cases when
 it is more convenient to specify the Stan program as a string. If
-\code{stan_file} is not specified then \code{exe_file} must be specified.}
+\code{stan_file} is not specified then \code{exe_file} must be specified. Use \code{dir}
+to choose where the executable for a Stan program is built.}
 
 \item{quiet}{(logical) Should the verbose output from CmdStan during
 compilation be suppressed? The default is \code{TRUE}, but if you encounter an
 error we recommend trying again with \code{quiet=FALSE} to see more of the
-output.}
+output. In an interactive session a message says whether the executable
+was reused or rebuilt, and why. With \code{quiet = FALSE} it is printed in
+every session, so a batch job's log shows whether the model was
+recompiled.}
 
 \item{stdout}{Character of length 1, file path to write the stdout stream
 of the model when it runs. Set to \code{NULL} to print to the console.
@@ -79,34 +83,57 @@ Set to \code{R.utils::nullfile()} to suppress stderr.
 Does not apply to messages, warnings, or errors.}
 
 \item{dir}{(string) The path to the directory in which to store the CmdStan
-executable (or \code{.hpp} file if using \verb{$save_hpp_file()}). The default is the
-same location as the Stan program.}
+executable. The default is the same location as the Stan program.}
 
 \item{pedantic}{(logical) Should pedantic mode be turned on? The default is
 \code{FALSE}. Pedantic mode attempts to warn you about potential issues in your
 Stan program beyond syntax errors. For details see the \href{https://mc-stan.org/docs/stan-users-guide/pedantic-mode.html}{\emph{Pedantic mode} section} in
-the Stan Reference Manual. \strong{Note:} to do a pedantic check for a model
-without compiling it or for a model that is already compiled the
-\code{\link[cmdstanr:model-method-check_syntax]{$check_syntax()}} method can be used instead.}
+the Stan User's Guide. The check runs whether or not the executable is
+rebuilt. To check a program without building it use
+\code{\link[cmdstanr:model-method-check_syntax]{check_syntax_stan_file()}}.}
 
 \item{include_paths}{(character vector) Paths to directories where Stan
 should look for files specified in \verb{#include} directives in the Stan
-program.}
+program. Relative paths are resolved against the working directory when
+the model object is created and stored as absolute paths, so subsequent
+changes to the working directory do not affect them. When the program
+contains \verb{#include} directives and no paths are given, the program's own
+directory is used.}
 
-\item{cpp_options}{(list) Any makefile options to be used when compiling the
-model (\code{STAN_THREADS}, \code{STAN_MPI}, \code{STAN_OPENCL}, etc.). Anything you would
-otherwise write in the \code{make/local} file. For an example of using threading
-see the Stan case study
-\href{https://mc-stan.org/users/documentation/case-studies/reduce_sum_tutorial.html}{Reduce Sum: A Minimal Example}.}
+\item{cpp_options}{(list) Options for building the model's executable,
+written as \code{list(NAME = value)}, for example \code{list(stan_threads = TRUE)}
+to build with threading or \code{list(stan_no_range_checks = TRUE)} to skip
+the range checks on indexing. The names are CmdStan's makefile variables
+(\code{stan_threads}, \code{stan_opencl}, \code{stan_no_range_checks},
+\code{stan_cpp_optims}, \code{stan_mpi}, \code{CXXFLAGS}, etc.), in any casing. \code{TRUE}
+turns an option on and \code{FALSE} or \code{NULL} turns it off, even when
+\code{make/local} turns it on. The options apply to this model only, and each
+one replaces the same variable's setting in \code{make/local}, so, e.g.,
+\code{list(CXXFLAGS = "-Wall")} drops any flags that \code{make/local} adds to
+\code{CXXFLAGS}. Settings meant for every model belong in \code{make/local}
+instead, see \code{\link[cmdstanr:cmdstan_make_local]{cmdstan_make_local()}}. See \code{\link[cmdstanr:stan_build_info]{stan_build_info()}} for an
+example of setting options and checking what the executable was built
+with, and the Stan case study \href{https://mc-stan.org/users/documentation/case-studies/reduce_sum_tutorial.html}{Reduce Sum: A Minimal Example}
+for using threading.}
 
-\item{stanc_options}{(list) Any Stan-to-C++ transpiler options to be used
-when compiling the model. See the \strong{Examples} section below as well as the
-\code{stanc} chapter of the CmdStan Guide for more details on available options:
-https://mc-stan.org/docs/cmdstan-guide/stanc.html.}
+\item{stanc_options}{(list) Options for stanc, the Stan compiler, when it
+turns the program into C++. Write a flag by name without the leading
+hyphens, as \code{list("O1")} or \code{list(O1 = TRUE)} to turn on stanc's
+optimizations, and an option that takes a value as
+\code{list(option = "value")}. \code{list(O1 = FALSE)} leaves the flag out, the
+same as not mentioning it. The \href{https://mc-stan.org/docs/stan-users-guide/using-stanc.html#stanc-args}{Using the Stan Compiler chapter of the Stan User's Guide}
+lists the options. They apply to this model only, and a flag set here
+replaces the same flag in \code{make/local}'s \code{STANCFLAGS}. Five flags that
+CmdStanR sets from its own arguments can't be given here: \code{include-paths}
+(use \code{include_paths}), \code{warn-pedantic} (\code{pedantic}), \code{allow-undefined}
+(\code{user_header}), \code{use-opencl} (\code{cpp_options = list(stan_opencl = TRUE)})
+and \code{name} (taken from the name of the Stan file). See
+\code{\link[cmdstanr:stan_build_info]{stan_build_info()}} for an example of checking what the executable was
+built with.}
 
-\item{force_recompile}{(logical) Should the model be recompiled even if was
-not modified since last compiled. The default is \code{FALSE}. Can also be set
-via a global \code{cmdstanr_force_recompile} option.}
+\item{force_recompile}{(logical) Whether to recompile the model
+even if \code{cmdstanr} finds that the executable is up to date.
+If \code{NULL}, use the \code{cmdstanr_force_recompile} global option.}
 
 \item{error}{Character of length 1, what to do if the target
 stops and throws an error. Options:
@@ -263,8 +290,8 @@ original Stan model file. Does not compile the model
 if the compilation is already up to date.
 }
 \details{
-Most of the arguments are passed to the
-\verb{$compile()} method of the \code{CmdStanModel} class.
+Most of the arguments are passed to
+\code{cmdstanr::cmdstan_model()}, which compiles the model.
 For details, visit \url{https://mc-stan.org/cmdstanr/reference/}.
 }
 \section{Target objects}{

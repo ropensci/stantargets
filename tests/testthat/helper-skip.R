@@ -1,4 +1,4 @@
-skip_if_missing_cmdstan <- function(version = "2.25.0") {
+skip_if_missing_cmdstan <- function(version = "2.37.0") {
   installed <- tryCatch(
     cmdstanr::cmdstan_version(),
     error = function(e) {

@@ -2,9 +2,10 @@
 #' @export
 #' @description `tar_stan_mcmc()` creates targets to run one MCMC
 #'   per model and separately save summaries draws, and diagnostics.
-#' @details Most of the arguments are passed to the `$compile()`,
-#'  `$sample()`, and `$summary()` methods of the `CmdStanModel` class. If you
-#'   previously compiled the model in an upstream [tar_stan_compile()]
+#' @details Most of the arguments are passed to
+#'   `cmdstanr::cmdstan_model()`, the `$sample()` method of the
+#'   `CmdStanModel` class, and the `$summary()` method of the fit.
+#'   If you previously compiled the model in an upstream [tar_stan_compile()]
 #'   target, then the model should not recompile.
 #' @family MCMC
 #' @return `tar_stan_mcmc()` returns a list of target objects.
@@ -35,9 +36,8 @@
 #'     Returns a tidy data frame of HMC diagnostics.
 #'     Omitted if `diagnostics = FALSE`.
 #' @inheritSection tar_stan_compile Target objects
-#' @inheritParams cmdstanr::cmdstan_model
-#' @inheritParams cmdstanr::`fit-method-draws`
 #' @inheritParams tar_stan_compile_run
+#' @inheritParams cmdstanr::`fit-method-draws`
 #' @inheritParams tar_stan_mcmc_run
 #' @inheritParams tar_stan_summary
 #' @inheritParams targets::tar_target
@@ -401,7 +401,7 @@ tar_stan_mcmc <- function(
 #' @description Not a user-side function. Do not invoke directly.
 #' @return A `CmdStanFit` object.
 #' @inheritParams tar_stan_compile
-#' @inheritParams cmdstanr::cmdstan_model
+#' @inheritParams tar_stan_compile_run
 #' @inheritParams cmdstanr::`model-method-sample`
 #' @param compile Character of length 1. If `"original"`, then
 #'   `cmdstan` will compile the source file right before running
@@ -474,7 +474,6 @@ tar_stan_mcmc_run <- function(
   }
   model <- cmdstanr::cmdstan_model(
     stan_file = file,
-    compile = TRUE,
     quiet = quiet,
     dir = dir,
     pedantic = pedantic,

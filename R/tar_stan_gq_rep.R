@@ -12,8 +12,7 @@
 #' @inheritParams tar_stan_gq_rep_run
 #' @inheritParams tar_stan_mcmc_rep
 #' @inheritParams tar_stan_summary
-#' @inheritParams cmdstanr::cmdstan_model
-#' @inheritParams cmdstanr::`model-method-compile`
+#' @inheritParams tar_stan_compile_run
 #' @inheritParams cmdstanr::`model-method-generate-quantities`
 #' @inheritParams cmdstanr::`fit-method-draws`
 #' @inheritParams targets::tar_target
@@ -256,8 +255,7 @@ tar_stan_gq_rep <- function(
 #' @keywords internal
 #' @description Not a user-side function. Do not invoke directly.
 #' @return A data frame of posterior summaries.
-#' @inheritParams cmdstanr::cmdstan_model
-#' @inheritParams cmdstanr::`model-method-compile`
+#' @inheritParams tar_stan_compile_run
 #' @inheritParams cmdstanr::`model-method-generate-quantities`
 #' @inheritParams cmdstanr::`fit-method-draws`
 #' @inheritParams tar_stan_mcmc_rep_run
@@ -304,7 +302,6 @@ tar_stan_gq_rep_run <- function(
   file <- grep("*.stan$", file, value = TRUE)
   model <- cmdstanr::cmdstan_model(
     stan_file = file,
-    compile = TRUE,
     quiet = quiet,
     dir = dir,
     pedantic = pedantic,
